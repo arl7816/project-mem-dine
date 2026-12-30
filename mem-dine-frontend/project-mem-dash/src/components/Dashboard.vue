@@ -92,12 +92,15 @@ async function logOut(){
 <style scoped>
 
 .main-body{
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    align-content: start;
+    gap: 1rem;
+    width: min(100%, 76rem);
     min-height: 100vh;
-    gap: 1vh;
+    margin: 0 auto;
+    padding: 8.5rem 1rem 8rem;
 }
 
 .title {
@@ -114,10 +117,14 @@ async function logOut(){
 }
 
 .header{
+    box-sizing: border-box;
     border-bottom: 2px solid var(--color-black);
     padding-bottom: 50px;
     width: 100%; 
     position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2;
 }
 
 .footer{

@@ -10,7 +10,10 @@ const emit = defineEmits<{
 
 <template>
     <button class="card" type="button" @click="emit('select', title)">
-        <span>{{ title }}</span>
+        <span class="card-image" aria-hidden="true">
+            <span>Image placeholder</span>
+        </span>
+        <span class="card-title">{{ title }}</span>
     </button>
 </template>
 
@@ -18,44 +21,50 @@ const emit = defineEmits<{
 .card {
     box-sizing: border-box;
     display: flex;
-    align-items: center;
-    width: min(55%, 32rem);
-    min-height: 50px;
-    padding: 0 12px;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 10rem;
+    justify-self: start;
+    aspect-ratio: 1;
+    padding: 0.75rem;
     border: 1.5px solid var(--color-black);
     border-radius: 5px;
     background: var(--color-white);
     color: var(--color-black);
-    text-align: left;
+    text-align: center;
     cursor: pointer;
     transition:
-        width 750ms ease,
-        min-height 750ms ease,
-        margin 750ms ease,
-        box-shadow 750ms ease;
+        transform 180ms ease,
+        box-shadow 180ms ease;
 }
 
 .card:hover,
 .card:focus-visible {
     z-index: 1;
-    width: min(65%, 38rem);
-    min-height: 72px;
-    margin-block: 8px;
+    transform: translateY(-2px);
     box-shadow: 0 5px 14px rgb(0 23 54 / 14%);
 }
 
-.card span {
-    transition: font-size 750ms ease;
+.card-image {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    place-items: center;
+    border-radius: 3px;
+    background: #f0f2f4;
+    color: #5b6570;
+    font-size: 0.875rem;
 }
 
-.card:hover span,
-.card:focus-visible span {
-    font-size: 1.25rem;
+.card-title {
+    font-size: 1rem;
+    font-weight: 500;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .card,
-    .card span {
+    .card {
         transition-duration: 0.01ms;
     }
 }
