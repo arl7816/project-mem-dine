@@ -1,9 +1,10 @@
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import InfoCard from './InfoCard.vue'
 import { useRouter } from 'vue-router'
 import { userService } from '../../api/services/userService.ts';
+import type { JWTDataPacket } from '@/types/user.ts';
 
 const router = useRouter();
 
@@ -31,6 +32,19 @@ const deleteHoldProgress = ref(0)
 const deleteHoldDuration = 1800
 let deleteHoldStartedAt: number | null = null
 let deleteHoldFrame: number | null = null
+const userName: Ref<string, string> = ref('Recipes'); 
+
+onMounted(async () => {
+    let response = await userService.me(); 
+    
+    if (response.status !== "success"){
+        return // use default username
+    }
+
+    let data = response.data as JWTDataPacket; 
+    userName.value = data.username + " Recipes";
+
+})
 
 watch(selectedCard, (title) => {
     if (title) {
@@ -113,7 +127,7 @@ async function logOut(){
 <template>
     <div class="header">
         <div class="title">
-            Placeholder text
+            {{ userName }}
         </div>
         
         <div class="button-container">
