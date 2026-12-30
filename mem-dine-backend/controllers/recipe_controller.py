@@ -7,13 +7,18 @@ from services.recipe_service import recipe_service
 
 recipe_controller = Blueprint("recipe", __name__, url_prefix="/recipe")
 
+# TODO: get_recipe, add_recipe, hide_recipe
+
 @recipe_controller.route("/get_recipes", methods=["GET"])
 @validate_response
 def get_recipes():
-    user_payload: UserTokenPackage | ResponseObject = validate_user_token()
+    try:
+        user_payload: UserTokenPackage | ResponseObject = validate_user_token()
 
-    if isinstance(user_payload, ResponseObject):
-        return user_payload
+        if isinstance(user_payload, ResponseObject):
+            return user_payload
 
-    recipes = recipe_service.get_recipes(user_payload.id)
-    return ResponseObject.success(recipes)
+        recipes = recipe_service.get_recipes(user_payload.id)
+        return ResponseObject.success(recipes)
+    except Exception:
+        return ResponseObject.error("Something went wrong")
