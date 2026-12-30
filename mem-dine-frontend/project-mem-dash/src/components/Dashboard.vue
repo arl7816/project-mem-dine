@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import InfoCard from './InfoCard.vue'
 import { useRouter } from 'vue-router'
 import { userService } from '../../api/services/userService.ts';
@@ -8,6 +8,11 @@ import { userService } from '../../api/services/userService.ts';
 const router = useRouter();
 
 const cards = ['Card 1', 'Card 2', 'Card 3']
+const searchQuery = ref('')
+const filteredCards = computed(() => {
+    const query = searchQuery.value.trim().toLowerCase()
+    return cards.filter((card) => card.toLowerCase().includes(query))
+})
 const selectedCard = ref<string | null>(null)
 const detailsDialog = ref<HTMLDialogElement | null>(null)
 
@@ -54,8 +59,23 @@ async function logOut(){
     </div>
 
     <div class="main-body">
+        <div class="recipe-toolbar">
+            <label class="visually-hidden" for="recipe-search">Search recipes</label>
+            <input
+                id="recipe-search"
+                v-model="searchQuery"
+                class="recipe-search"
+                type="search"
+                placeholder="Search recipes"
+            >
+            <button class="add-recipe-button" type="button">Add Recipe</button>
+        </div>
+
+        <p v-if="filteredCards.length === 0" class="empty-search">
+            No recipes found.
+        </p>
         <InfoCard
-            v-for="card in cards"
+            v-for="card in filteredCards"
             :key="card"
             :title="card"
             @select="selectedCard = $event"
@@ -101,6 +121,57 @@ async function logOut(){
     min-height: 100vh;
     margin: 0 auto;
     padding: 8.5rem 1rem 8rem;
+}
+
+.recipe-toolbar {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 0.75rem;
+    width: 100%;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.recipe-search {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 0.9rem;
+    border: 1.5px solid var(--color-persona-dark);
+    border-radius: 8px;
+    background: var(--color-white);
+    color: var(--color-black);
+    font: inherit;
+}
+
+.add-recipe-button {
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 0 1.25rem;
+    border: 1.5px solid var(--color-persona-dark);
+    border-radius: 100px;
+    background: var(--color-white);
+    color: var(--color-black);
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.empty-search {
+    grid-column: 1 / -1;
+    margin: 0;
 }
 
 .title {
