@@ -125,182 +125,190 @@ async function logOut(){
 </script>
 
 <template>
-    <div class="header">
-        <div class="title">
-            {{ userName }}
-        </div>
-        
-        <div class="button-container">
-            <input type="button" value="Log Out" class="log-out-button"
-            @click="logOut">
-        </div>
-
-    </div>
-
-    <div class="main-body">
-        <div class="recipe-toolbar">
-            <label class="visually-hidden" for="recipe-search">Search recipes</label>
-            <input
-                id="recipe-search"
-                v-model="searchQuery"
-                class="recipe-search"
-                type="search"
-                placeholder="Search recipes"
-            >
-            <button class="add-recipe-button" type="button">Add Recipe</button>
-        </div>
-
-        <p v-if="filteredCards.length === 0" class="empty-search">
-            No recipes found.
-        </p>
-        <InfoCard
-            v-for="card in filteredCards"
-            :key="card"
-            :title="card"
-            @select="selectedCard = $event"
-        />
-    </div>
-
-    <dialog
-        ref="detailsDialog"
-        class="details-dialog"
-        aria-labelledby="details-title"
-        @click.self="closeDetails"
-        @close="clearSelection"
-    >
-        <div class="dialog-heading">
-            <div>
-                <p class="dialog-eyebrow">Recipe details</p>
-                <h2 id="details-title">{{ selectedCard }}</h2>
-            </div>
-            <button class="close-button" type="button" aria-label="Close details" @click="closeDetails">
-                &times;
-            </button>
-        </div>
-        <div class="details-layout">
-            <div class="image-gallery" role="group" aria-label="Recipe images">
-                <button
-                    class="gallery-nav"
-                    type="button"
-                    aria-label="Previous image"
-                    @click="showPreviousImage"
-                >
-                    &lsaquo;
-                </button>
-                <div
-                    class="image-placeholder"
-                    role="img"
-                    :aria-label="imagePlaceholders[currentImageIndex]"
-                >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="3" y="4" width="18" height="16" rx="2" />
-                        <circle cx="8.5" cy="9" r="1.5" />
-                        <path d="m21 15-5-5L5 20" />
-                    </svg>
-                    {{ imagePlaceholders[currentImageIndex] }}
-                </div>
-                <button
-                    class="gallery-nav"
-                    type="button"
-                    aria-label="Next image"
-                    @click="showNextImage"
-                >
-                    &rsaquo;
-                </button>
-                <div class="gallery-footer" aria-live="polite">
-                    <div class="gallery-dots" aria-hidden="true">
-                        <span
-                            v-for="(_, index) in imagePlaceholders"
-                            :key="index"
-                            class="gallery-dot"
-                            :class="{ 'is-active': currentImageIndex === index }"
-                        />
+    <div class="dashboard-page">
+        <header class="header">
+            <div class="header-content">
+                <div class="header-brand">
+                    <div class="brand-mark" aria-hidden="true">M</div>
+                    <div>
+                        <p class="brand-name">Mem Dine</p>
+                        <h1 class="title">{{ userName }}</h1>
                     </div>
-                    <span>{{ currentImageIndex + 1 }} / {{ imagePlaceholders.length }}</span>
                 </div>
+                <button type="button" class="log-out-button" @click="logOut">
+                    Log out
+                </button>
+            </div>
+        </header>
+
+        <main class="main-body">
+            <div class="recipe-toolbar">
+                <label class="visually-hidden" for="recipe-search">Search recipes</label>
+                <input
+                    id="recipe-search"
+                    v-model="searchQuery"
+                    class="recipe-search"
+                    type="search"
+                    placeholder="Search recipes"
+                >
+                <button class="add-recipe-button" type="button">Add Recipe</button>
             </div>
 
-            <div class="details-info">
-                <div class="details-actions" role="group" aria-label="Recipe actions">
-                    <button class="edit-button" type="button" :aria-label="`Edit ${selectedCard}`">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
-                        </svg>
+            <p v-if="filteredCards.length === 0" class="empty-search">
+                No recipes found.
+            </p>
+            <InfoCard
+                v-for="card in filteredCards"
+                :key="card"
+                :title="card"
+                @select="selectedCard = $event"
+            />
+        </main>
+
+        <dialog
+            ref="detailsDialog"
+            class="details-dialog"
+            aria-labelledby="details-title"
+            @click.self="closeDetails"
+            @close="clearSelection"
+        >
+            <div class="dialog-heading">
+                <div>
+                    <p class="dialog-eyebrow">Recipe details</p>
+                    <h2 id="details-title">{{ selectedCard }}</h2>
+                </div>
+                <button class="close-button" type="button" aria-label="Close details" @click="closeDetails">
+                    &times;
+                </button>
+            </div>
+            <div class="details-layout">
+                <div class="image-gallery" role="group" aria-label="Recipe images">
+                    <button
+                        class="gallery-nav"
+                        type="button"
+                        aria-label="Previous image"
+                        @click="showPreviousImage"
+                    >
+                        &lsaquo;
                     </button>
-                    <div class="delete-control">
-                        <button
-                            class="delete-button"
-                            :class="{
-                                'is-holding': deleteHoldProgress > 0 && deleteHoldProgress < 1,
-                                'is-complete': deleteHoldProgress >= 1
-                            }"
-                            :style="{ '--hold-progress': `${deleteHoldProgress * 360}deg` }"
-                            type="button"
-                            :aria-label="`Hold to delete ${selectedCard}`"
-                            @pointerdown="startDeleteHold"
-                            @pointerup="cancelDeleteHold"
-                            @pointerleave="cancelDeleteHold"
-                            @pointercancel="cancelDeleteHold"
-                            @keydown.space.prevent="startDeleteHold"
-                            @keyup.space.prevent="cancelDeleteHold"
-                            @keydown.enter.prevent="startDeleteHold"
-                            @keyup.enter.prevent="cancelDeleteHold"
-                            @blur="cancelDeleteHold"
-                        >
+                    <div
+                        class="image-placeholder"
+                        role="img"
+                        :aria-label="imagePlaceholders[currentImageIndex]"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="16" rx="2" />
+                            <circle cx="8.5" cy="9" r="1.5" />
+                            <path d="m21 15-5-5L5 20" />
+                        </svg>
+                        {{ imagePlaceholders[currentImageIndex] }}
+                    </div>
+                    <button
+                        class="gallery-nav"
+                        type="button"
+                        aria-label="Next image"
+                        @click="showNextImage"
+                    >
+                        &rsaquo;
+                    </button>
+                    <div class="gallery-footer" aria-live="polite">
+                        <div class="gallery-dots" aria-hidden="true">
+                            <span
+                                v-for="(_, index) in imagePlaceholders"
+                                :key="index"
+                                class="gallery-dot"
+                                :class="{ 'is-active': currentImageIndex === index }"
+                            />
+                        </div>
+                        <span>{{ currentImageIndex + 1 }} / {{ imagePlaceholders.length }}</span>
+                    </div>
+                </div>
+
+                <div class="details-info">
+                    <div class="details-actions" role="group" aria-label="Recipe actions">
+                        <button class="edit-button" type="button" :aria-label="`Edit ${selectedCard}`">
                             <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                                <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
                             </svg>
                         </button>
+                        <div class="delete-control">
+                            <button
+                                class="delete-button"
+                                :class="{
+                                    'is-holding': deleteHoldProgress > 0 && deleteHoldProgress < 1,
+                                    'is-complete': deleteHoldProgress >= 1
+                                }"
+                                :style="{ '--hold-progress': `${deleteHoldProgress * 360}deg` }"
+                                type="button"
+                                :aria-label="`Hold to delete ${selectedCard}`"
+                                @pointerdown="startDeleteHold"
+                                @pointerup="cancelDeleteHold"
+                                @pointerleave="cancelDeleteHold"
+                                @pointercancel="cancelDeleteHold"
+                                @keydown.space.prevent="startDeleteHold"
+                                @keyup.space.prevent="cancelDeleteHold"
+                                @keydown.enter.prevent="startDeleteHold"
+                                @keyup.enter.prevent="cancelDeleteHold"
+                                @blur="cancelDeleteHold"
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
+                    <section class="description" aria-labelledby="description-heading">
+                        <h3 id="description-heading">Description</h3>
+                        <p>This is a description</p>
+                    </section>
+                    <section class="links" aria-labelledby="links-heading">
+                        <h3 id="links-heading">Links</h3>
+                        <a href="#link-1" @click.prevent>Link 1 <span aria-hidden="true">↗</span></a>
+                        <a href="#link-2" @click.prevent>Link 2 <span aria-hidden="true">↗</span></a>
+                    </section>
                 </div>
-                <section class="description" aria-labelledby="description-heading">
-                    <h3 id="description-heading">Description</h3>
-                    <p>This is a description</p>
+            </div>
+            <div class="recipe-content">
+                <section class="recipe-section" aria-labelledby="ingredients-heading">
+                    <div class="section-heading">
+                        <div>
+                            <p>What you’ll need</p>
+                            <h3 id="ingredients-heading">Ingredients</h3>
+                        </div>
+                        <span class="section-count">{{ ingredients.length }} items</span>
+                    </div>
+                    <ul class="ingredient-list">
+                        <li v-for="ingredient in ingredients" :key="ingredient.name">
+                            <span>{{ ingredient.name }}</span>
+                            <span class="ingredient-quantity">{{ ingredient.quantity }}</span>
+                        </li>
+                    </ul>
                 </section>
-                <section class="links" aria-labelledby="links-heading">
-                    <h3 id="links-heading">Links</h3>
-                    <a href="#link-1" @click.prevent>Link 1 <span aria-hidden="true">↗</span></a>
-                    <a href="#link-2" @click.prevent>Link 2 <span aria-hidden="true">↗</span></a>
+
+                <section class="recipe-section" aria-labelledby="instructions-heading">
+                    <div class="section-heading">
+                        <div>
+                            <p>How to make it</p>
+                            <h3 id="instructions-heading">Instructions</h3>
+                        </div>
+                        <span class="section-count">{{ instructions.length }} steps</span>
+                    </div>
+                    <ol class="instruction-list">
+                        <li v-for="(instruction, index) in instructions" :key="instruction">
+                            <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
+                            <p>{{ instruction }}</p>
+                        </li>
+                    </ol>
                 </section>
             </div>
-        </div>
-        <div class="recipe-content">
-            <section class="recipe-section" aria-labelledby="ingredients-heading">
-                <div class="section-heading">
-                    <div>
-                        <p>What you’ll need</p>
-                        <h3 id="ingredients-heading">Ingredients</h3>
-                    </div>
-                    <span class="section-count">{{ ingredients.length }} items</span>
-                </div>
-                <ul class="ingredient-list">
-                    <li v-for="ingredient in ingredients" :key="ingredient.name">
-                        <span>{{ ingredient.name }}</span>
-                        <span class="ingredient-quantity">{{ ingredient.quantity }}</span>
-                    </li>
-                </ul>
-            </section>
+        </dialog>
 
-            <section class="recipe-section" aria-labelledby="instructions-heading">
-                <div class="section-heading">
-                    <div>
-                        <p>How to make it</p>
-                        <h3 id="instructions-heading">Instructions</h3>
-                    </div>
-                    <span class="section-count">{{ instructions.length }} steps</span>
-                </div>
-                <ol class="instruction-list">
-                    <li v-for="(instruction, index) in instructions" :key="instruction">
-                        <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
-                        <p>{{ instruction }}</p>
-                    </li>
-                </ol>
-            </section>
-        </div>
-    </dialog>
-
-    <div class="footer">
-
+        <footer class="footer">
+            <div class="footer-content">
+                <span class="footer-brand">Mem Dine</span>
+                <span class="footer-note">Your recipes, all in one place.</span>
+            </div>
+        </footer>
     </div>
 </template>
 
@@ -313,10 +321,18 @@ async function logOut(){
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
     align-content: start;
     gap: 1rem;
+    flex: 1;
     width: min(100%, 76rem);
-    min-height: 100vh;
+    min-height: 0;
     margin: 0 auto;
-    padding: 8.5rem 1rem 8rem;
+    padding: 2rem 1rem 3rem;
+}
+
+.dashboard-page {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    background: var(--color-white);
 }
 
 .recipe-toolbar {
@@ -371,49 +387,107 @@ async function logOut(){
 }
 
 .title {
-    font-size: 2rem;
-    font-weight: normal;
-    margin-bottom: 24px;
-    font-family: sans-serif;
+    margin: 0;
+    color: #1d2939;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
 }
 
-.button-container {
-    position: absolute;
-    bottom: 24px;
-    right: 24px;
-}
-
-.header{
+.header {
     box-sizing: border-box;
-    border-bottom: 2px solid var(--color-black);
-    padding-bottom: 50px;
-    width: 100%; 
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 2;
+    width: 100%;
+    padding: 1rem;
+    border-bottom: 1px solid #e5e7eb;
+    background: #f9fafb;
 }
 
-.footer{
-    border-top: 2px solid var(--color-black);
-    padding-top: 70px;
+.header-content {
+    display: flex;
+    width: min(100%, 76rem);
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 auto;
+}
+
+.header-brand {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.brand-mark {
+    display: grid;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border-radius: 0.8rem;
+    background: var(--color-persona-dark);
+    color: var(--color-white);
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.brand-name {
+    margin: 0 0 0.1rem;
+    color: #667085;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.footer {
+    box-sizing: border-box;
     width: 100%;
-    bottom: 0;
-    left: 0; 
-    position: fixed;
+    padding: 1.25rem 1rem;
+    border-top: 1px solid #e5e7eb;
+    background: #f9fafb;
+}
+
+.footer-content {
+    display: flex;
+    width: min(100%, 76rem);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin: 0 auto;
+}
+
+.footer-brand {
+    color: #344054;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.footer-note {
+    color: #667085;
+    font-size: 0.8rem;
 }
 
 .log-out-button {
-    background-color: var(--color-white);
-    border: 1.5px solid var(--color-persona-dark);
-    border-radius: 100px;
-    height: 48px;
-    width: 96px;
-    text-align: center;
-    font-size: 1rem;
-    font-weight: 500;
     box-sizing: border-box;
+    flex: 0 0 auto;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border: 1px solid #d0d5dd;
+    border-radius: 100px;
+    background-color: var(--color-white);
+    color: #344054;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
     cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.log-out-button:hover {
+    border-color: #98a2b3;
+    background: #f2f4f7;
 }
 
 .details-dialog {
