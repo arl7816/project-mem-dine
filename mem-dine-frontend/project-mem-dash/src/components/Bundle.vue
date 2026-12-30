@@ -50,6 +50,8 @@ defineProps<{
     font-size: 1rem;
     font-weight: 600;
     line-height: 1.4;
+    text-align: center;
+    text-decoration: underline;
 }
 
 .edit-button {
