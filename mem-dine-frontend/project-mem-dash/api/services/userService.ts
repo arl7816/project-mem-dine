@@ -1,14 +1,8 @@
 
 import { USER_ENDPOINTS } from '../apiEndpoints'
-import type { ApiResponse } from '../apiClient'
 import { apiClient } from '../apiClient'
 import type { Api } from '@vitejs/plugin-vue'
-
-// Request structure
-export interface UserCredentials {
-    username: string
-    password: string
-}
+import type { ApiResponse, UserCredentials } from '@/types/api'
 
 // User service
 export const userService = {

@@ -1,16 +1,5 @@
+import type { ApiErrorResponse, ApiResponse } from "@/types/api"
 import { API_BASE_URL } from "./apiEndpoints"
-
-// Backend response structure
-export interface ApiResponse<T = unknown> {
-    status: 'success' | 'error'
-    status_code: number
-    data: T
-}
-
-export interface ApiErrorResponse {
-    error: string
-}
-
 
 export const apiClient = {
     
