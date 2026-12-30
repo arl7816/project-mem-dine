@@ -4,6 +4,7 @@ from flask_cors import CORS
 
 from controllers.health_controller import health_blueprint
 from controllers.user_controller import user_blueprint
+from controllers.recipe_controller import recipe_controller
 from services.settings import settings
 
 def create_app():
@@ -11,8 +12,8 @@ def create_app():
     CORS(application, resources={r"/*": {"origins": "http://localhost:5173"}}, supports_credentials=True)
     application.register_blueprint(user_blueprint)
     application.register_blueprint(health_blueprint)
+    application.register_blueprint(recipe_controller)
     return application
-
 
 app = create_app()
 

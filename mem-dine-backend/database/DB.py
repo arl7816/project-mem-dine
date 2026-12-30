@@ -1,6 +1,7 @@
 import sqlite3
 from typing import Final
 from database.DataObjects.User import User
+from database.DataObjects.Recipe import Recipe
 
 class _DatabaseConnection:
 
@@ -12,6 +13,7 @@ class _DatabaseConnection:
         con = self.connect()
         try:
             User().create(con)
+            Recipe().create(con)
         finally:
             con.close()
 

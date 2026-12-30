@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import type { basicRecipeInformation } from '@/types/recipe'
 
 const props = defineProps<{
-    title: string | null
+    recipe: basicRecipeInformation | null
 }>()
 
 const emit = defineEmits<{
@@ -28,9 +29,9 @@ let deleteHoldStartedAt: number | null = null
 let deleteHoldFrame: number | null = null
 
 watch(
-    () => props.title,
-    (title) => {
-        if (title) {
+    () => props.recipe,
+    (recipe) => {
+        if (recipe) {
             currentImageIndex.value = 0
             if (!detailsDialog.value?.open) {
                 detailsDialog.value?.showModal()
@@ -51,7 +52,7 @@ function showNextImage() {
 }
 
 function startDeleteHold() {
-    if (deleteHoldStartedAt !== null || !props.title) {
+    if (deleteHoldStartedAt !== null || !props.recipe) {
         return
     }
 
@@ -67,7 +68,7 @@ function startDeleteHold() {
         if (elapsed >= deleteHoldDuration) {
             deleteHoldStartedAt = null
             deleteHoldFrame = null
-            console.log('Delete recipe requested:', props.title)
+            console.log('Delete recipe requested:', props.recipe)
             return
         }
 
@@ -109,7 +110,7 @@ onBeforeUnmount(cancelDeleteHold)
         <div class="dialog-heading">
             <div>
                 <p class="dialog-eyebrow">Recipe details</p>
-                <h2 id="details-title">{{ title }}</h2>
+                <h2 id="details-title">{{ recipe?.name }}</h2>
             </div>
             <button class="close-button" type="button" aria-label="Close details" @click="closeDetails">
                 &times;
@@ -160,7 +161,7 @@ onBeforeUnmount(cancelDeleteHold)
 
             <div class="details-info">
                 <div class="details-actions" role="group" aria-label="Recipe actions">
-                    <button class="edit-button" type="button" :aria-label="`Edit ${title}`">
+                    <button class="edit-button" type="button" :aria-label="`Edit ${recipe?.name}`">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
                         </svg>
@@ -174,7 +175,7 @@ onBeforeUnmount(cancelDeleteHold)
                             }"
                             :style="{ '--hold-progress': `${deleteHoldProgress * 360}deg` }"
                             type="button"
-                            :aria-label="`Hold to delete ${title}`"
+                            :aria-label="`Hold to delete ${recipe?.name}`"
                             @pointerdown="startDeleteHold"
                             @pointerup="cancelDeleteHold"
                             @pointerleave="cancelDeleteHold"

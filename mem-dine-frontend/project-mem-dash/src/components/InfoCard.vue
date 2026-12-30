@@ -1,19 +1,21 @@
 <script setup lang="ts">
+import type { basicRecipeInformation } from '@/types/recipe'
+
 defineProps<{
-    title: string
+    recipe: basicRecipeInformation
 }>()
 
 const emit = defineEmits<{
-    select: [title: string]
+    select: [recipe: basicRecipeInformation]
 }>()
 </script>
 
 <template>
-    <button class="card" type="button" @click="emit('select', title)">
+    <button class="card" type="button" @click="emit('select', recipe)">
         <span class="card-image" aria-hidden="true">
             <span>Image placeholder</span>
         </span>
-        <span class="card-title">{{ title }}</span>
+        <span class="card-title">{{ recipe.name }}</span>
     </button>
 </template>
 

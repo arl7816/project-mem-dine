@@ -1,7 +1,8 @@
 from flask import Blueprint, jsonify, request
 from jwt import PyJWTError
 
-from classes.api_classes import ResponseObject
+from classes.api_classes import ResponseObject, UserTokenPackage
+from helpers.validate_user_token import validate_user_token
 from helpers.validate_response import validate_response
 from services.jwt_manager import check_jwt_token, revoke_jwt_token
 from services.settings import settings
@@ -11,6 +12,7 @@ from services.user_service import (
     user_service,
 )
 
+# TODO: all api calls should have a try catch around them
 
 user_blueprint = Blueprint("users", __name__, url_prefix="/user")
 
@@ -111,25 +113,13 @@ def logout():
 @user_blueprint.route("/me", methods=["GET"])
 @validate_response
 def me():
-    token = request.cookies.get("access_token")
-    if not token:
-        return ResponseObject.error("Not logged in", 401)
+    user_payload = validate_user_token()
 
-    try:
-        payload = check_jwt_token(token)
-    except PyJWTError:
-        return ResponseObject.error("Invalid or expired token", 401)
+    if isinstance(user_payload, ResponseObject):
+        return user_payload
+    else:
+        user_payload: UserTokenPackage
 
-    if (
-        not isinstance(payload, dict)
-        or not payload.get("id")
-        or not isinstance(payload.get("username"), str)
-    ):
-        return ResponseObject.error("Invalid or expired token", 401)
-
-    try:
-        user_id = int(payload["id"])
-    except (TypeError, ValueError):
-        return ResponseObject.error("Invalid or expired token", 401)
-
-    return ResponseObject.success({"id": user_id, "username": payload["username"]})
+    return ResponseObject.success(
+        user_payload.model_dump()
+    )

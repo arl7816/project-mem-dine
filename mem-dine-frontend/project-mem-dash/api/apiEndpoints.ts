@@ -7,3 +7,7 @@ export const USER_ENDPOINTS = {
     LOGOUT: "user/logout",
     ME: "user/me"
 } as const
+
+export const RECIPE_ENDPOINTS = {
+    GET_RECIPES: "recipe/get_recipes"
+} as const

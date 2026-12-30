@@ -5,17 +5,21 @@ import InfoCard from './InfoCard.vue'
 import RecipeDetailsDialog from './RecipeDetailsDialog.vue'
 import { useRouter } from 'vue-router'
 import { userService } from '../../api/services/userService.ts';
+import { recipeService } from '../../api/services/recipeService.ts'
 import type { JWTDataPacket } from '@/types/user.ts';
+import type { basicRecipeInformation } from '@/types/recipe.ts';
 
 const router = useRouter();
 
-const cards = ['Card 1', 'Card 2', 'Card 3']
+const recipes = ref<basicRecipeInformation[]>([])
 const searchQuery = ref('')
+const recipesLoading = ref(true)
+const recipeLoadError = ref('')
 const filteredCards = computed(() => {
     const query = searchQuery.value.trim().toLowerCase()
-    return cards.filter((card) => card.toLowerCase().includes(query))
+    return recipes.value.filter((recipe) => recipe.name.toLowerCase().includes(query))
 })
-const selectedCard = ref<string | null>(null)
+const selectedRecipe = ref<basicRecipeInformation | null>(null)
 const userName: Ref<string, string> = ref('Recipes'); 
 
 onMounted(async () => {
@@ -29,6 +33,34 @@ onMounted(async () => {
     userName.value = data.username + " Recipes";
 
 })
+
+async function loadRecipes() {
+    recipesLoading.value = true
+    recipeLoadError.value = ''
+
+    try {
+        const response = await recipeService.getRecipes()
+        if (response.status !== 'success') {
+            console.error('Failed to load recipes:', response)
+            recipeLoadError.value = 'Unable to load recipes. Please try again.'
+            return
+        }
+
+        if (!Array.isArray(response.data)) {
+            throw new Error('The recipe response data was not a list.')
+        }
+
+        const recipeData = response.data as unknown[]
+        recipes.value = recipeData.map((recipe) => recipe as basicRecipeInformation)
+    } catch (error) {
+        console.error('Failed to load recipes:', error)
+        recipeLoadError.value = 'Unable to load recipes. Please try again.'
+    } finally {
+        recipesLoading.value = false
+    }
+}
+
+onMounted(loadRecipes)
 
 async function logOut(){
     const response = await userService.logout(); 
@@ -75,20 +107,26 @@ async function logOut(){
                 <button class="add-recipe-button" type="button">Add Recipe</button>
             </div>
 
-            <p v-if="filteredCards.length === 0" class="empty-search">
+            <p v-if="recipesLoading" class="empty-search" role="status">
+                Loading recipes...
+            </p>
+            <p v-else-if="recipeLoadError" class="empty-search" role="alert">
+                {{ recipeLoadError }}
+            </p>
+            <p v-else-if="filteredCards.length === 0" class="empty-search">
                 No recipes found.
             </p>
             <InfoCard
-                v-for="card in filteredCards"
-                :key="card"
-                :title="card"
-                @select="selectedCard = $event"
+                v-for="recipe in filteredCards"
+                :key="recipe.id"
+                :recipe="recipe"
+                @select="selectedRecipe = $event"
             />
         </main>
 
         <RecipeDetailsDialog
-            :title="selectedCard"
-            @close="selectedCard = null"
+            :recipe="selectedRecipe"
+            @close="selectedRecipe = null"
         />
 
         <footer class="footer">

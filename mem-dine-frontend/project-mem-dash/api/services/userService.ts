@@ -1,7 +1,6 @@
 
 import { USER_ENDPOINTS } from '../apiEndpoints'
 import { apiClient } from '../apiClient'
-import type { Api } from '@vitejs/plugin-vue'
 import type { ApiResponse, UserCredentials } from '@/types/api'
 
 // User service
