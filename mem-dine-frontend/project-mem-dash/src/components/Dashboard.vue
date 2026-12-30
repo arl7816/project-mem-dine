@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import InfoCard from './InfoCard.vue'
 import { useRouter } from 'vue-router'
 import { userService } from '../../api/services/userService.ts';
@@ -8,6 +8,7 @@ import { userService } from '../../api/services/userService.ts';
 const router = useRouter();
 
 const cards = ['Card 1', 'Card 2', 'Card 3']
+const imagePlaceholders = ['Image placeholder 1', 'Image placeholder 2']
 const searchQuery = ref('')
 const filteredCards = computed(() => {
     const query = searchQuery.value.trim().toLowerCase()
@@ -15,20 +16,74 @@ const filteredCards = computed(() => {
 })
 const selectedCard = ref<string | null>(null)
 const detailsDialog = ref<HTMLDialogElement | null>(null)
+const currentImageIndex = ref(0)
+const deleteHoldProgress = ref(0)
+const deleteHoldDuration = 1800
+let deleteHoldStartedAt: number | null = null
+let deleteHoldFrame: number | null = null
 
 watch(selectedCard, (title) => {
     if (title) {
+        currentImageIndex.value = 0
         detailsDialog.value?.showModal()
     }
 })
+
+function showPreviousImage() {
+    currentImageIndex.value =
+        (currentImageIndex.value - 1 + imagePlaceholders.length) % imagePlaceholders.length
+}
+
+function showNextImage() {
+    currentImageIndex.value = (currentImageIndex.value + 1) % imagePlaceholders.length
+}
+
+function startDeleteHold() {
+    if (deleteHoldStartedAt !== null || !selectedCard.value) {
+        return
+    }
+
+    deleteHoldStartedAt = performance.now()
+    const updateProgress = (timestamp: number) => {
+        if (deleteHoldStartedAt === null) {
+            return
+        }
+
+        const elapsed = timestamp - deleteHoldStartedAt
+        deleteHoldProgress.value = Math.min(elapsed / deleteHoldDuration, 1)
+
+        if (elapsed >= deleteHoldDuration) {
+            deleteHoldStartedAt = null
+            deleteHoldFrame = null
+            console.log('Delete recipe requested:', selectedCard.value)
+            return
+        }
+
+        deleteHoldFrame = requestAnimationFrame(updateProgress)
+    }
+
+    deleteHoldFrame = requestAnimationFrame(updateProgress)
+}
+
+function cancelDeleteHold() {
+    if (deleteHoldFrame !== null) {
+        cancelAnimationFrame(deleteHoldFrame)
+    }
+    deleteHoldFrame = null
+    deleteHoldStartedAt = null
+    deleteHoldProgress.value = 0
+}
 
 function closeDetails() {
     detailsDialog.value?.close()
 }
 
 function clearSelection() {
+    cancelDeleteHold()
     selectedCard.value = null
 }
+
+onBeforeUnmount(cancelDeleteHold)
 
 async function logOut(){
     const response = await userService.logout(); 
@@ -93,13 +148,75 @@ async function logOut(){
             &times;
         </button>
         <h2 id="details-title">{{ selectedCard }}</h2>
-        <div class="description">
-            <p>This is a description</p>
-        </div>
-        <div class="links">
-            <p>Links <span aria-hidden="true">&#128279;</span></p>
-            <a href="#link-1" @click.prevent>Link 1</a>
-            <a href="#link-2" @click.prevent>Link 2</a>
+        <div class="details-layout">
+            <div class="image-gallery" aria-label="Recipe images">
+                <button
+                    class="gallery-nav"
+                    type="button"
+                    aria-label="Previous image"
+                    @click="showPreviousImage"
+                >
+                    &lsaquo;
+                </button>
+                <div
+                    class="image-placeholder"
+                    role="img"
+                    :aria-label="imagePlaceholders[currentImageIndex]"
+                >
+                    {{ imagePlaceholders[currentImageIndex] }}
+                </div>
+                <button
+                    class="gallery-nav"
+                    type="button"
+                    aria-label="Next image"
+                    @click="showNextImage"
+                >
+                    &rsaquo;
+                </button>
+            </div>
+
+            <div class="details-info">
+                <div class="details-actions">
+                    <button class="edit-button" type="button" :aria-label="`Edit ${selectedCard}`">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                        </svg>
+                    </button>
+                    <div class="delete-control">
+                        <button
+                            class="delete-button"
+                            :class="{
+                                'is-holding': deleteHoldProgress > 0 && deleteHoldProgress < 1,
+                                'is-complete': deleteHoldProgress >= 1
+                            }"
+                            :style="{ '--hold-progress': `${deleteHoldProgress * 360}deg` }"
+                            type="button"
+                            :aria-label="`Hold to delete ${selectedCard}`"
+                            @pointerdown="startDeleteHold"
+                            @pointerup="cancelDeleteHold"
+                            @pointerleave="cancelDeleteHold"
+                            @pointercancel="cancelDeleteHold"
+                            @keydown.space.prevent="startDeleteHold"
+                            @keyup.space.prevent="cancelDeleteHold"
+                            @keydown.enter.prevent="startDeleteHold"
+                            @keyup.enter.prevent="cancelDeleteHold"
+                            @blur="cancelDeleteHold"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="description">
+                    <p>This is a description</p>
+                </div>
+                <div class="links">
+                    <p>Links <span aria-hidden="true">&#128279;</span></p>
+                    <a href="#link-1" @click.prevent>Link 1</a>
+                    <a href="#link-2" @click.prevent>Link 2</a>
+                </div>
+            </div>
         </div>
     </dialog>
 
@@ -222,10 +339,11 @@ async function logOut(){
 
 .details-dialog {
     box-sizing: border-box;
-    width: min(90vw, 32rem);
+    width: min(94vw, 52rem);
     max-width: none;
     padding: 2rem 1rem 1.5rem;
-    overflow: visible;
+    max-height: 90vh;
+    overflow: auto;
     border: 0;
     background: var(--color-white);
     color: var(--color-black);
@@ -255,9 +373,114 @@ async function logOut(){
     font-weight: 400;
 }
 
+.details-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+.image-gallery {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.image-placeholder {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-width: 16rem;
+    aspect-ratio: 1;
+    justify-self: center;
+    border-radius: 8px;
+    background: #f0f2f4;
+    color: #5b6570;
+    text-align: center;
+}
+
+.gallery-nav {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--color-persona-dark);
+    border-radius: 50%;
+    background: var(--color-white);
+    color: var(--color-persona-dark);
+    font-size: 1.75rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.details-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.details-actions {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.edit-button,
+.delete-button {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border: 1px solid var(--color-persona-dark);
+    border-radius: 50%;
+    background: var(--color-white);
+    color: var(--color-persona-dark);
+    cursor: pointer;
+}
+
+.edit-button svg,
+.delete-button svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.delete-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.delete-button {
+    position: relative;
+    color: #b42318;
+}
+
+.delete-button::before {
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    background: conic-gradient(#d92d20 var(--hold-progress), transparent 0);
+    content: "";
+    opacity: 0;
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    pointer-events: none;
+}
+
+.delete-button.is-holding::before,
+.delete-button.is-complete::before {
+    opacity: 1;
+}
+
 .description {
     display: flex;
-    min-height: 11rem;
+    min-height: 8rem;
     align-items: center;
     padding: 0.4rem;
     border: 1.5px solid var(--color-persona-dark);
@@ -284,6 +507,16 @@ async function logOut(){
     color: #0085a3;
     font-style: italic;
     text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+    .details-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .image-gallery {
+        grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+    }
 }
 
 </style>
