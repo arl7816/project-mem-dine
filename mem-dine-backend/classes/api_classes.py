@@ -21,3 +21,8 @@ class ResponseObject:
 class UserTokenPackage(BaseModel):
     id: int
     username: str
+
+
+class RecipeParameters(BaseModel):
+    name: str
+    description: str | None = None

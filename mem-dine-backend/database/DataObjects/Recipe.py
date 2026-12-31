@@ -3,6 +3,7 @@ from database.DataObjects.DataObject import DataBaseObject
 from sqlite3 import Connection
 from dataclasses import dataclass
 from datetime import datetime
+from classes.api_classes import RecipeParameters
 
 @dataclass(frozen=True, slots=True)
 class RecipePackage:
@@ -18,12 +19,9 @@ class RecipePackageSmall:
     id: int
     name: str
 
-@dataclass(frozen=True, slots=True)
-class RecipeFullPackage:
+class RecipeFullPackage(RecipeParameters):
     id: int
     user_id: int
-    name: str
-    description: str
 
 
 class Recipe(DataBaseObject):
@@ -102,4 +100,34 @@ class Recipe(DataBaseObject):
         )
         con.commit()
         return cursor.rowcount > 0
+
+    def add_recipe(
+        self,
+        *,
+        con: Connection,
+        user_id: int,
+        recipe_parameters: RecipeParameters,
+    ) -> RecipeFullPackage:
+        cursor = con.execute(
+            """
+                INSERT INTO recipe (user_id, name, description)
+                VALUES (?, ?, ?)
+            """,
+            (
+                user_id,
+                recipe_parameters.name,
+                recipe_parameters.description,
+            ),
+        )
+        recipe_id = cursor.lastrowid
+        if recipe_id is None:
+            raise RuntimeError("Recipe insert did not return an ID")
+
+        con.commit()
+        return RecipeFullPackage(
+            id=recipe_id,
+            user_id=user_id,
+            name=recipe_parameters.name,
+            description=recipe_parameters.description,
+        )
     

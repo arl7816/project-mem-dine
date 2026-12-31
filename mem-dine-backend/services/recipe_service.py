@@ -1,4 +1,9 @@
-from database.DataObjects.Recipe import Recipe, RecipePackageSmall, RecipeFullPackage
+from database.DataObjects.Recipe import (
+    Recipe,
+    RecipeFullPackage,
+    RecipePackageSmall,
+)
+from classes.api_classes import RecipeParameters
 from database.DB import database_connection
 
 
@@ -29,6 +34,19 @@ class RecipeService:
         try:
             return self.recipe.hide_recipe(
                 con=connection, user_id=user_id, id=id
+            )
+        finally:
+            connection.close()
+
+    def add_recipe(
+        self, user_id: int, recipe_parameters: RecipeParameters
+    ) -> RecipeFullPackage:
+        connection = database_connection.connect()
+        try:
+            return self.recipe.add_recipe(
+                con=connection,
+                user_id=user_id,
+                recipe_parameters=recipe_parameters,
             )
         finally:
             connection.close()

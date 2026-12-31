@@ -1,6 +1,7 @@
-from flask import Blueprint
+from flask import Blueprint, request
+from pydantic import ValidationError
 
-from classes.api_classes import ResponseObject, UserTokenPackage
+from classes.api_classes import RecipeParameters, ResponseObject, UserTokenPackage
 from helpers.validate_response import validate_response
 from helpers.validate_user_token import validate_user_token
 from services.recipe_service import recipe_service
@@ -33,7 +34,7 @@ def get_recipe(id: int):
             return user_payload
 
         recipe = recipe_service.get_recipe(id=id, user_id=user_payload.id)
-        return ResponseObject.success(recipe)
+        return ResponseObject.success(recipe.model_dump())
     except Exception:
         return ResponseObject.error("Something went wrong")
 
@@ -54,3 +55,29 @@ def hide_recipe(id: int):
         return ResponseObject.success({"id": id, "hidden": True})
     except Exception:
         return ResponseObject.error("Something went wrong")
+
+@recipe_controller.route("/add_recipe", methods=["POST"])
+@validate_response
+def add_recipe():
+    try:
+        user_payload: UserTokenPackage | ResponseObject = validate_user_token()
+
+        if isinstance(user_payload, ResponseObject):
+            return user_payload
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return ResponseObject.error("A JSON object is required", 400)
+
+        try:
+            recipe_parameters = RecipeParameters.model_validate(payload)
+        except ValidationError as error:
+            return ResponseObject.error(str(error), 400)
+
+        recipe = recipe_service.add_recipe(
+            user_id=user_payload.id,
+            recipe_parameters=recipe_parameters,
+        )
+        return ResponseObject.success(recipe.model_dump(), status_code=201)
+    except Exception:
+        return ResponseObject.error("Something went wrong", 500)

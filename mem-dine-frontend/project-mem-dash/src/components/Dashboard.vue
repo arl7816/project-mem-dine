@@ -8,8 +8,7 @@ import { useRouter } from 'vue-router'
 import { userService } from '../../api/services/userService.ts';
 import { recipeService } from '../../api/services/recipeService.ts'
 import type { JWTDataPacket } from '@/types/user.ts';
-import type { basicRecipeInformation } from '@/types/recipe.ts';
-import type { RecipeDraft } from '@/types/recipe.ts';
+import type { basicRecipeInformation, fullRecipeInformation, RecipeDraft } from '@/types/recipe.ts';
 
 const router = useRouter();
 
@@ -23,6 +22,8 @@ const filteredCards = computed(() => {
 })
 const selectedRecipe = ref<basicRecipeInformation | null>(null)
 const addRecipeDialogOpen = ref(false)
+const addRecipeSubmitting = ref(false)
+const addRecipeError = ref('')
 const addRecipeMessage = ref('')
 const userName: Ref<string, string> = ref('Recipes'); 
 
@@ -31,9 +32,37 @@ function handleRecipeDeleted(id: number) {
     selectedRecipe.value = null
 }
 
-function handleRecipeDraft(draft: RecipeDraft) {
-    addRecipeDialogOpen.value = false
-    addRecipeMessage.value = `${draft.name} is prepared as a draft. Saving will be available when recipe creation is connected.`
+async function handleRecipeDraft(draft: RecipeDraft) {
+    if (addRecipeSubmitting.value) {
+        return
+    }
+
+    addRecipeSubmitting.value = true
+    addRecipeError.value = ''
+    addRecipeMessage.value = ''
+
+    try {
+        const response = await recipeService.addRecipe(draft)
+        if (response.status !== 'success') {
+            console.error('Failed to add recipe:', response)
+            addRecipeError.value = 'Unable to save recipe. Please try again.'
+            return
+        }
+
+        const recipe: fullRecipeInformation = response.data
+        recipes.value = [
+            { id: recipe.id, name: recipe.name },
+            ...recipes.value.filter((existingRecipe) => existingRecipe.id !== recipe.id),
+        ]
+        searchQuery.value = ''
+        addRecipeDialogOpen.value = false
+        addRecipeMessage.value = `${recipe.name} was added.`
+    } catch (error) {
+        console.error('Failed to add recipe:', error)
+        addRecipeError.value = 'Unable to save recipe. Please try again.'
+    } finally {
+        addRecipeSubmitting.value = false
+    }
 }
 
 onMounted(async () => {
@@ -118,7 +147,11 @@ async function logOut(){
                     type="search"
                     placeholder="Search recipes"
                 >
-                <button class="add-recipe-button" type="button" @click="addRecipeDialogOpen = true">
+                <button
+                    class="add-recipe-button"
+                    type="button"
+                    @click="addRecipeDialogOpen = true; addRecipeError = ''; addRecipeMessage = ''"
+                >
                     Add Recipe
                 </button>
             </div>
@@ -151,6 +184,8 @@ async function logOut(){
 
         <AddRecipeDialog
             :open="addRecipeDialogOpen"
+            :submitting="addRecipeSubmitting"
+            :submit-error="addRecipeError"
             @close="addRecipeDialogOpen = false"
             @submit="handleRecipeDraft"
         />

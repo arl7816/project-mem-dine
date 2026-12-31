@@ -22,6 +22,8 @@ type ReorderableList = 'ingredient' | 'instruction'
 
 const props = defineProps<{
     open: boolean
+    submitting: boolean
+    submitError: string
 }>()
 
 const emit = defineEmits<{
@@ -168,6 +170,10 @@ function handleClose() {
 }
 
 function submitDraft() {
+    if (props.submitting) {
+        return
+    }
+
     const recipeName = name.value.trim()
     const validIngredients = ingredients.value
         .map(({ name: ingredientName, quantity }) => ({
@@ -422,9 +428,14 @@ onBeforeUnmount(releaseImagePreviews)
             </div>
 
             <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+            <p v-if="submitError" class="form-error" role="alert">{{ submitError }}</p>
             <footer class="form-actions">
-                <button class="cancel-button" type="button" @click="closeDialog">Cancel</button>
-                <button class="submit-button" type="submit">Prepare recipe</button>
+                <button class="cancel-button" type="button" :disabled="submitting" @click="closeDialog">
+                    Cancel
+                </button>
+                <button class="submit-button" type="submit" :disabled="submitting">
+                    {{ submitting ? 'Saving...' : 'Save recipe' }}
+                </button>
             </footer>
         </form>
     </dialog>
@@ -786,6 +797,12 @@ onBeforeUnmount(releaseImagePreviews)
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
+}
+
+.cancel-button:disabled,
+.submit-button:disabled {
+    cursor: wait;
+    opacity: 0.65;
 }
 
 .submit-button {

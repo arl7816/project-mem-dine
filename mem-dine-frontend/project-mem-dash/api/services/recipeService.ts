@@ -1,7 +1,7 @@
 import { RECIPE_ENDPOINTS } from '../apiEndpoints'
 import { apiClient } from '../apiClient'
 import type { ApiResponse } from '@/types/api'
-import type { fullRecipeInformation } from '@/types/recipe'
+import type { fullRecipeInformation, RecipeDraft } from '@/types/recipe'
 
 interface HideRecipeResponse {
     id: number
@@ -30,6 +30,21 @@ export const recipeService = {
             {},
             "include"
         ) as ApiResponse<HideRecipeResponse>
+    },
+
+    async addRecipe(draft: RecipeDraft): Promise<ApiResponse<fullRecipeInformation>> {
+        const recipeParameters = {
+            name: draft.name,
+            description: draft.description,
+            ingredients: draft.ingredients,
+            instructions: draft.instructions,
+        }
+
+        return await apiClient.callEndpoint(
+            RECIPE_ENDPOINTS.ADD_RECIPE,
+            recipeParameters,
+            "include"
+        ) as ApiResponse<fullRecipeInformation>
     }
 
 }
