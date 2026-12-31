@@ -47,11 +47,7 @@ def test_get_recipes_returns_visible_recipes_for_authenticated_user(client, monk
     assert len(response.json["data"]) == 1
     recipe = response.json["data"][0]
     assert recipe["id"] == 1
-    assert recipe["user_id"] == 7
     assert recipe["name"] == "Visible recipe"
-    assert recipe["description"] == "Shown to this user"
-    assert recipe["created_at"]
-    assert recipe["hidden"] is False
 
 
 def test_get_recipes_returns_authentication_error(client, monkeypatch):
@@ -65,3 +61,47 @@ def test_get_recipes_returns_authentication_error(client, monkeypatch):
 
     assert response.status_code == 401
     assert response.json["data"]["error"] == "Not logged in"
+
+
+def test_hide_recipe_hides_recipe_owned_by_authenticated_user(client, monkeypatch):
+    monkeypatch.setattr(
+        recipe_controller,
+        "validate_user_token",
+        lambda: UserTokenPackage(id=7, username="alice"),
+    )
+
+    response = client.post("/recipe/hide_recipe/1")
+
+    assert response.status_code == 200
+    assert response.json["data"] == {"id": 1, "hidden": True}
+
+    connection = database_connection.connect()
+    try:
+        hidden = connection.execute(
+            "SELECT hidden FROM recipe WHERE id = ?", (1,)
+        ).fetchone()[0]
+    finally:
+        connection.close()
+    assert hidden == 1
+
+
+def test_hide_recipe_cannot_hide_another_users_recipe(client, monkeypatch):
+    monkeypatch.setattr(
+        recipe_controller,
+        "validate_user_token",
+        lambda: UserTokenPackage(id=7, username="alice"),
+    )
+
+    response = client.post("/recipe/hide_recipe/3")
+
+    assert response.status_code == 404
+    assert response.json["data"]["error"] == "Recipe not found"
+
+    connection = database_connection.connect()
+    try:
+        hidden = connection.execute(
+            "SELECT hidden FROM recipe WHERE id = ?", (3,)
+        ).fetchone()[0]
+    finally:
+        connection.close()
+    assert hidden == 0

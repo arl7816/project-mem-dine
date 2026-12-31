@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import type { basicRecipeInformation } from '@/types/recipe'
+import { recipeService } from '../../api/services/recipeService'
+import type { basicRecipeInformation, fullRecipeInformation } from '@/types/recipe'
 
 const props = defineProps<{
     recipe: basicRecipeInformation | null
@@ -8,6 +9,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     close: []
+    deleted: [id: number]
 }>()
 
 const imagePlaceholders = ['Image placeholder 1', 'Image placeholder 2']
@@ -24,23 +26,69 @@ const instructions = [
 const detailsDialog = ref<HTMLDialogElement | null>(null)
 const currentImageIndex = ref(0)
 const deleteHoldProgress = ref(0)
+const recipeDetails = ref<fullRecipeInformation | null>(null)
+const detailsLoading = ref(false)
+const detailsLoadError = ref('')
+const deleteLoading = ref(false)
+const deleteError = ref('')
 const deleteHoldDuration = 1800
 let deleteHoldStartedAt: number | null = null
 let deleteHoldFrame: number | null = null
+let detailsRequestId = 0
 
 watch(
     () => props.recipe,
     (recipe) => {
         if (recipe) {
             currentImageIndex.value = 0
+            deleteError.value = ''
             if (!detailsDialog.value?.open) {
                 detailsDialog.value?.showModal()
             }
-        } else if (detailsDialog.value?.open) {
+            void loadRecipeDetails(recipe.id)
+            return
+        }
+
+        detailsRequestId++
+        recipeDetails.value = null
+        detailsLoading.value = false
+        detailsLoadError.value = ''
+        if (detailsDialog.value?.open) {
             detailsDialog.value.close()
         }
     },
 )
+
+async function loadRecipeDetails(id: number) {
+    const requestId = ++detailsRequestId
+    detailsLoading.value = true
+    detailsLoadError.value = ''
+    recipeDetails.value = null
+
+    try {
+        const response = await recipeService.getRecipe(id)
+        if (requestId !== detailsRequestId) {
+            return
+        }
+        if (response.status !== 'success') {
+            console.error('Failed to load recipe details:', response)
+            detailsLoadError.value = 'Unable to load recipe details.'
+            return
+        }
+
+        recipeDetails.value = response.data
+    } catch (error) {
+        if (requestId !== detailsRequestId) {
+            return
+        }
+        console.error('Failed to load recipe details:', error)
+        detailsLoadError.value = 'Unable to load recipe details.'
+    } finally {
+        if (requestId === detailsRequestId) {
+            detailsLoading.value = false
+        }
+    }
+}
 
 function showPreviousImage() {
     currentImageIndex.value =
@@ -52,10 +100,11 @@ function showNextImage() {
 }
 
 function startDeleteHold() {
-    if (deleteHoldStartedAt !== null || !props.recipe) {
+    if (deleteHoldStartedAt !== null || !props.recipe || deleteLoading.value) {
         return
     }
 
+    deleteError.value = ''
     deleteHoldStartedAt = performance.now()
     const updateProgress = (timestamp: number) => {
         if (deleteHoldStartedAt === null) {
@@ -68,7 +117,7 @@ function startDeleteHold() {
         if (elapsed >= deleteHoldDuration) {
             deleteHoldStartedAt = null
             deleteHoldFrame = null
-            console.log('Delete recipe requested:', props.recipe)
+            void hideRecipe()
             return
         }
 
@@ -87,12 +136,52 @@ function cancelDeleteHold() {
     deleteHoldProgress.value = 0
 }
 
+async function hideRecipe() {
+    const recipe = props.recipe
+    if (!recipe || deleteLoading.value) {
+        return
+    }
+
+    deleteLoading.value = true
+    deleteError.value = ''
+
+    try {
+        const response = await recipeService.hideRecipe(recipe.id)
+        if (response.status !== 'success' || !response.data.hidden) {
+            console.error('Failed to hide recipe:', response)
+            if (props.recipe?.id === recipe.id) {
+                deleteError.value = 'Unable to delete recipe. Please try again.'
+                deleteHoldProgress.value = 0
+            }
+            return
+        }
+
+        emit('deleted', response.data.id)
+        if (props.recipe?.id === recipe.id) {
+            detailsDialog.value?.close()
+        }
+    } catch (error) {
+        console.error('Failed to hide recipe:', error)
+        if (props.recipe?.id === recipe.id) {
+            deleteError.value = 'Unable to delete recipe. Please try again.'
+            deleteHoldProgress.value = 0
+        }
+    } finally {
+        deleteLoading.value = false
+    }
+}
+
 function closeDetails() {
     detailsDialog.value?.close()
 }
 
 function handleClose() {
     cancelDeleteHold()
+    deleteError.value = ''
+    detailsRequestId++
+    recipeDetails.value = null
+    detailsLoading.value = false
+    detailsLoadError.value = ''
     emit('close')
 }
 
@@ -110,7 +199,7 @@ onBeforeUnmount(cancelDeleteHold)
         <div class="dialog-heading">
             <div>
                 <p class="dialog-eyebrow">Recipe details</p>
-                <h2 id="details-title">{{ recipe?.name }}</h2>
+                <h2 id="details-title">{{ recipeDetails?.name ?? recipe?.name }}</h2>
             </div>
             <button class="close-button" type="button" aria-label="Close details" @click="closeDetails">
                 &times;
@@ -176,6 +265,7 @@ onBeforeUnmount(cancelDeleteHold)
                             :style="{ '--hold-progress': `${deleteHoldProgress * 360}deg` }"
                             type="button"
                             :aria-label="`Hold to delete ${recipe?.name}`"
+                            :disabled="deleteLoading"
                             @pointerdown="startDeleteHold"
                             @pointerup="cancelDeleteHold"
                             @pointerleave="cancelDeleteHold"
@@ -190,11 +280,16 @@ onBeforeUnmount(cancelDeleteHold)
                                 <path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
                             </svg>
                         </button>
+                        <span v-if="deleteLoading" class="delete-hint" role="status">Deleting...</span>
+                        <span v-else class="delete-hint">Hold to delete</span>
                     </div>
                 </div>
+                <p v-if="deleteError" class="delete-error" role="alert">{{ deleteError }}</p>
                 <section class="description" aria-labelledby="description-heading">
                     <h3 id="description-heading">Description</h3>
-                    <p>This is a description</p>
+                    <p v-if="detailsLoading" role="status">Loading recipe details...</p>
+                    <p v-else-if="detailsLoadError" role="alert">{{ detailsLoadError }}</p>
+                    <p v-else>{{ recipeDetails?.description || 'No description available.' }}</p>
                 </section>
                 <section class="links" aria-labelledby="links-heading">
                     <h3 id="links-heading">Links</h3>
@@ -556,6 +651,11 @@ onBeforeUnmount(cancelDeleteHold)
     background: #fef3f2;
 }
 
+.delete-button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
 .delete-button::before {
     position: absolute;
     inset: -4px;
@@ -571,6 +671,12 @@ onBeforeUnmount(cancelDeleteHold)
 .delete-button.is-holding::before,
 .delete-button.is-complete::before {
     opacity: 1;
+}
+
+.delete-error {
+    margin: -0.5rem 0 0;
+    color: #b42318;
+    font-size: 0.8rem;
 }
 
 .description {

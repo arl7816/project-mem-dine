@@ -22,6 +22,11 @@ const filteredCards = computed(() => {
 const selectedRecipe = ref<basicRecipeInformation | null>(null)
 const userName: Ref<string, string> = ref('Recipes'); 
 
+function handleRecipeDeleted(id: number) {
+    recipes.value = recipes.value.filter((recipe) => recipe.id !== id)
+    selectedRecipe.value = null
+}
+
 onMounted(async () => {
     let response = await userService.me(); 
     
@@ -127,6 +132,7 @@ async function logOut(){
         <RecipeDetailsDialog
             :recipe="selectedRecipe"
             @close="selectedRecipe = null"
+            @deleted="handleRecipeDeleted"
         />
 
         <footer class="footer">

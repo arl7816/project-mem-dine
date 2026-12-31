@@ -13,6 +13,18 @@ class RecipePackage:
     created_at: datetime
     hidden: bool
 
+@dataclass(frozen=True, slots=True)
+class RecipePackageSmall:
+    id: int
+    name: str
+
+@dataclass(frozen=True, slots=True)
+class RecipeFullPackage:
+    id: int
+    user_id: int
+    name: str
+    description: str
+
 
 class Recipe(DataBaseObject):
     def __init__(self):
@@ -28,6 +40,20 @@ class Recipe(DataBaseObject):
             hidden=bool(row[5])
         )
 
+    def _small_package_factory(self, row: tuple) -> RecipePackage:
+        return RecipePackageSmall(
+            id=row[0],
+            name=row[1],
+        )
+
+    def _full_package_factory(self, row: tuple) -> RecipeFullPackage:
+        return RecipeFullPackage(
+            id=row[0],
+            user_id=row[1],
+            name=row[2],
+            description=row[3]
+        )
+
     def create(self, con: Connection) -> bool:
         con.cursor().execute("""
             CREATE TABLE IF NOT EXISTS recipe(
@@ -41,17 +67,39 @@ class Recipe(DataBaseObject):
         """)
         return True
 
-    def get_recipes(self, *, con: Connection, user_id:  int) -> List[RecipePackage]:
+    def get_recipes(self, *, con: Connection, user_id:  int) -> List[RecipePackageSmall]:
         rows = con.execute(
             """
-            SELECT id, user_id, name, description, created_at, hidden
+            SELECT id, name
             FROM recipe
             WHERE user_id = ? AND hidden = FALSE
             ORDER BY name
             """,
             (user_id,),
         ).fetchall()
-        return [self._package_factory(row) for row in rows]
+        return [self._small_package_factory(row) for row in rows]
     
+    def get_recipe(self, *, con: Connection, id: int, user_id: int) -> RecipeFullPackage:
+        row = con.execute(
+            """
+                SELECT id, user_id, name, description
+                FROM recipe
+                WHERE id = ? AND hidden = FALSE AND user_id = ?
+                LIMIT 1
+            """,
+            (id, user_id, ),
+        ).fetchone()
+        return self._full_package_factory(row)
 
+    def hide_recipe(self, *, con: Connection, id: int, user_id: int) -> bool:
+        cursor = con.execute(
+            """
+                UPDATE recipe
+                SET hidden = TRUE
+                WHERE id = ? AND user_id = ?
+            """,
+            (id, user_id),
+        )
+        con.commit()
+        return cursor.rowcount > 0
     
