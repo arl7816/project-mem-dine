@@ -9,3 +9,14 @@ export interface fullRecipeInformation{
     user_id: number,
     description: string
 }
+
+export interface RecipeDraft {
+    name: string
+    description: string
+    ingredients: Array<{
+        name: string
+        quantity: string
+    }>
+    instructions: string[]
+    images: File[]
+}

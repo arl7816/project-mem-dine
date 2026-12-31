@@ -3,11 +3,13 @@
 import { computed, onMounted, ref, type Ref } from 'vue'
 import InfoCard from './InfoCard.vue'
 import RecipeDetailsDialog from './RecipeDetailsDialog.vue'
+import AddRecipeDialog from './AddRecipeDialog.vue'
 import { useRouter } from 'vue-router'
 import { userService } from '../../api/services/userService.ts';
 import { recipeService } from '../../api/services/recipeService.ts'
 import type { JWTDataPacket } from '@/types/user.ts';
 import type { basicRecipeInformation } from '@/types/recipe.ts';
+import type { RecipeDraft } from '@/types/recipe.ts';
 
 const router = useRouter();
 
@@ -20,11 +22,18 @@ const filteredCards = computed(() => {
     return recipes.value.filter((recipe) => recipe.name.toLowerCase().includes(query))
 })
 const selectedRecipe = ref<basicRecipeInformation | null>(null)
+const addRecipeDialogOpen = ref(false)
+const addRecipeMessage = ref('')
 const userName: Ref<string, string> = ref('Recipes'); 
 
 function handleRecipeDeleted(id: number) {
     recipes.value = recipes.value.filter((recipe) => recipe.id !== id)
     selectedRecipe.value = null
+}
+
+function handleRecipeDraft(draft: RecipeDraft) {
+    addRecipeDialogOpen.value = false
+    addRecipeMessage.value = `${draft.name} is prepared as a draft. Saving will be available when recipe creation is connected.`
 }
 
 onMounted(async () => {
@@ -109,9 +118,14 @@ async function logOut(){
                     type="search"
                     placeholder="Search recipes"
                 >
-                <button class="add-recipe-button" type="button">Add Recipe</button>
+                <button class="add-recipe-button" type="button" @click="addRecipeDialogOpen = true">
+                    Add Recipe
+                </button>
             </div>
 
+            <p v-if="addRecipeMessage" class="empty-search" role="status">
+                {{ addRecipeMessage }}
+            </p>
             <p v-if="recipesLoading" class="empty-search" role="status">
                 Loading recipes...
             </p>
@@ -133,6 +147,12 @@ async function logOut(){
             :recipe="selectedRecipe"
             @close="selectedRecipe = null"
             @deleted="handleRecipeDeleted"
+        />
+
+        <AddRecipeDialog
+            :open="addRecipeDialogOpen"
+            @close="addRecipeDialogOpen = false"
+            @submit="handleRecipeDraft"
         />
 
         <footer class="footer">
